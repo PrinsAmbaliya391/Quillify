@@ -112,22 +112,30 @@ def send_otp(receiver: str) -> str:
 
     html = f"""
 <html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Account Verification</title>
+</head>
+
 <body style="margin:0;padding:0;background:#eef2f7;font-family:Arial,Helvetica,sans-serif;">
 
-<table width="100%" cellpadding="0" cellspacing="0" style="padding:30px 0;">
+<table width="100%" cellpadding="0" cellspacing="0" style="padding:30px 10px;">
 <tr>
 <td align="center">
 
-<table width="620" cellpadding="0" cellspacing="0" 
-style="background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 15px rgba(0,0,0,0.05);">
+<table width="600" cellpadding="0" cellspacing="0"
+style="background:#ffffff;border-radius:10px;border:1px solid #e5e7eb;">
 
 <!-- HEADER -->
 <tr>
-<td style="background:#4CAF50;padding:25px;text-align:center;color:#ffffff;">
+<td style="background:#4CAF50;padding:24px;text-align:center;color:#ffffff;border-radius:10px 10px 0 0;">
 
-<h1 style="margin:0;font-size:22px;">RejoiceHub</h1>
+<h1 style="margin:0;font-size:22px;font-weight:bold;">
+RejoiceHub
+</h1>
 
-<p style="margin:5px 0 0 0;font-size:13px;opacity:0.9;">
+<p style="margin:6px 0 0 0;font-size:13px;">
 Secure Account Verification
 </p>
 
@@ -136,7 +144,7 @@ Secure Account Verification
 
 <!-- BODY -->
 <tr>
-<td style="padding:40px;color:#444;font-size:15px;line-height:1.6;">
+<td style="padding:35px;color:#444;font-size:15px;line-height:1.6;">
 
 <p style="margin-top:0;">Hello,</p>
 
@@ -150,27 +158,30 @@ your account verification.
 <tr>
 <td align="center">
 
-<div style="
-display:inline-block;
+<table cellpadding="0" cellspacing="0">
+<tr>
+<td style="
 background:#f4f7fb;
 border:2px dashed #4CAF50;
-padding:18px 35px;
-font-size:34px;
-letter-spacing:8px;
+padding:18px 40px;
+font-size:32px;
+letter-spacing:6px;
 font-weight:bold;
-border-radius:10px;
+border-radius:8px;
 color:#333;
 ">
 
 {otp}
 
-</div>
+</td>
+</tr>
+</table>
 
 </td>
 </tr>
 </table>
 
-<p style="text-align:center;font-size:14px;color:#777;">
+<p style="text-align:center;font-size:14px;color:#666;">
 This code will expire in <b>5 minutes</b>.
 </p>
 
@@ -185,18 +196,20 @@ If you didn’t request this email, you can safely ignore it.
 
 <!-- BUTTON -->
 <tr>
-<td align="center" style="padding-bottom:35px;">
+<td align="center" style="padding-bottom:30px;">
+
+<table cellpadding="0" cellspacing="0">
+<tr>
+<td style="background:#4CAF50;border-radius:6px;">
 
 <a href="https://your-platform-url.com"
 style="
-background:#4CAF50;
+display:inline-block;
 color:#ffffff;
 text-decoration:none;
 padding:12px 28px;
-border-radius:6px;
 font-size:14px;
 font-weight:bold;
-display:inline-block;
 ">
 
 Visit RejoiceHub
@@ -205,15 +218,21 @@ Visit RejoiceHub
 
 </td>
 </tr>
+</table>
+
+</td>
+</tr>
 
 <!-- FOOTER -->
 <tr>
 <td style="
 background:#f7f9fb;
-padding:25px;
+padding:22px;
 text-align:center;
 font-size:12px;
 color:#999;
+border-top:1px solid #eee;
+border-radius:0 0 10px 10px;
 ">
 
 <p style="margin:0;">
@@ -283,52 +302,94 @@ def send_verification_success_email(received: str, username: str) -> bool:
     # HTML content for premium look
     html_content = f"""
 <html>
-<body style="margin:0;padding:0;background:#f4f6f8;font-family:Arial;">
+<body style="margin:0;padding:0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;">
 
-<table width="100%">
+<table width="100%" cellpadding="0" cellspacing="0" style="padding:30px 0;">
 <tr>
 <td align="center">
 
-<table width="600" style="background:#fff;padding:40px;border-radius:8px">
+<table width="600" cellpadding="0" cellspacing="0"
+style="background:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 3px 12px rgba(0,0,0,0.08);">
 
+<!-- HEADER -->
 <tr>
-<td align="center">
-<h2>Welcome {safe_username} 🎉</h2>
-</td>
-</tr>
+<td style="background:#ff7a00;padding:25px;text-align:center;color:#ffffff;">
 
-<tr>
-<td style="color:#555;font-size:15px">
+<h1 style="margin:0;font-size:26px;font-weight:bold;">
+AI Agent
+</h1>
 
-<p>Your account has been successfully verified.</p>
-
-<p>You can now login and start exploring our platform.</p>
-
-<p style="text-align:center;margin-top:25px">
-
-<a href="https://your-platform-url.com/login"
-style="
-background:#4CAF50;
-color:white;
-padding:12px 24px;
-text-decoration:none;
-border-radius:6px;
-font-weight:bold;
-">
-
-Login Now
-
-</a>
-
+<p style="margin:5px 0 0 0;font-size:13px;opacity:0.9;">
+Smart AI Platform
 </p>
 
 </td>
 </tr>
 
+<!-- BODY -->
 <tr>
-<td style="border-top:1px solid #eee;padding-top:20px;text-align:center;font-size:12px;color:#999">
+<td style="padding:40px;color:#444;font-size:15px;line-height:1.6;">
 
+<h2 style="margin-top:0;color:#333;">
+Welcome {safe_username} 🎉
+</h2>
+
+<p>Your account has been <b>successfully verified.</b></p>
+
+<p>
+You can now login and start exploring our AI platform.
+</p>
+
+<!-- BUTTON -->
+<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:25px;">
+<tr>
+<td align="center">
+
+<a href="https://your-platform-url.com/login"
+style="
+background:#ff7a00;
+color:#ffffff;
+padding:14px 28px;
+text-decoration:none;
+border-radius:6px;
+font-size:14px;
+font-weight:bold;
+display:inline-block;
+">
+
+Login to AI Agent
+
+</a>
+
+</td>
+</tr>
+</table>
+
+</td>
+</tr>
+
+<!-- FOOTER -->
+<tr>
+<td style="
+background:#f7f9fb;
+border-top:1px solid #eee;
+padding:20px;
+text-align:center;
+font-size:12px;
+color:#999;
+">
+
+<p style="margin:0;">
 © 2026 RejoiceHub LLP
+</p>
+
+<p style="margin:5px 0 0 0;">
+Need help?
+<a href="https://your-platform-url.com/support"
+style="color:#ff7a00;text-decoration:none;">
+Contact Support
+</a>
+</p>
 
 </td>
 </tr>
@@ -342,7 +403,6 @@ Login Now
 </body>
 </html>
 """
-
     msg.add_alternative(html_content, subtype="html")
 
     try:
@@ -375,70 +435,117 @@ def send_verification_success_login_email(received: str, username: str) -> bool:
     msg["To"] = received
 
     html_content = f"""
-    <html>
-    <body style="margin:0;padding:0;background:#f4f6f8;font-family:Arial;">
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login Alert</title>
+</head>
 
-    <table width="100%">
-    <tr>
-    <td align="center">
+<body style="margin:0;padding:0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;">
 
-    <table width="600" style="background:#fff;padding:40px;border-radius:8px">
+<table width="100%" cellpadding="0" cellspacing="0" style="padding:30px 10px;">
+<tr>
+<td align="center">
 
-    <tr>
-    <td align="center">
-    <h2>Login Alert 🔐</h2>
-    </td>
-    </tr>
+<table width="600" cellpadding="0" cellspacing="0"
+style="background:#ffffff;border-radius:8px;border:1px solid #e5e7eb;">
 
-    <tr>
-    <td style="color:#555;font-size:15px">
+<!-- HEADER -->
+<tr>
+<td style="background:#d9534f;padding:22px;text-align:center;color:#ffffff;border-radius:8px 8px 0 0;">
 
-    <p>Hello <b>{safe_username}</b>,</p>
+<h2 style="margin:0;font-size:20px;">
+Login Alert 🔐
+</h2>
 
-    <p>Your account was successfully logged in.</p>
+<p style="margin:6px 0 0 0;font-size:13px;">
+Security Notification
+</p>
 
-    <p style="color:#d9534f;font-weight:bold">
-    If this wasn't you, reset your password immediately.
-    </p>
+</td>
+</tr>
 
-    <p style="text-align:center;margin-top:25px">
+<!-- BODY -->
+<tr>
+<td style="padding:35px;color:#444;font-size:15px;line-height:1.6;">
 
-    <a href="https://your-platform-url.com/reset-password"
-    style="
-    background:#d9534f;
-    color:white;
-    padding:12px 24px;
-    text-decoration:none;
-    border-radius:6px;
-    font-weight:bold;
-    ">
+<p style="margin-top:0;">Hello <b>{safe_username}</b>,</p>
 
-    Reset Password
+<p>Your account was successfully logged in.</p>
 
-    </a>
+<p style="color:#d9534f;font-weight:bold;">
+If this wasn't you, please reset your password immediately.
+</p>
 
-    </p>
+</td>
+</tr>
 
-    </td>
-    </tr>
+<!-- BUTTON -->
+<tr>
+<td align="center" style="padding-bottom:30px;">
 
-    <tr>
-    <td style="border-top:1px solid #eee;padding-top:20px;text-align:center;font-size:12px;color:#999">
+<table cellpadding="0" cellspacing="0">
+<tr>
+<td style="background:#d9534f;border-radius:6px;">
 
-    © 2026 RejoiceHub LLP
+<a href="https://your-platform-url.com/reset-password"
+style="
+display:inline-block;
+color:#ffffff;
+text-decoration:none;
+padding:12px 28px;
+font-size:14px;
+font-weight:bold;
+">
 
-    </td>
-    </tr>
+Reset Password
 
-    </table>
+</a>
 
-    </td>
-    </tr>
-    </table>
+</td>
+</tr>
+</table>
 
-    </body>
-    </html>
-    """
+</td>
+</tr>
+
+<!-- FOOTER -->
+<tr>
+<td style="
+border-top:1px solid #eee;
+padding:20px;
+text-align:center;
+font-size:12px;
+color:#999;
+background:#f7f9fb;
+border-radius:0 0 8px 8px;
+">
+
+<p style="margin:0;">
+© 2026 RejoiceHub LLP
+</p>
+
+<p style="margin:6px 0 0 0;">
+Need help?
+<a href="https://your-platform-url.com/support"
+style="color:#d9534f;text-decoration:none;">
+Contact Support
+</a>
+</p>
+
+</td>
+</tr>
+
+</table>
+
+</td>
+</tr>
+</table>
+
+</body>
+</html>
+"""
 
     msg.add_alternative(html_content, subtype="html")
 
@@ -515,8 +622,12 @@ class AuthService:
             .execute()
         )
 
+        user_uuid = str(uuid.uuid4())
         if existing.data:
-            raise HTTPException(status_code=400, detail=f"{user.email} already exists")
+            if existing.data[0].get("is_verified"):
+                raise HTTPException(status_code=400, detail=f"{user.email} already exists")
+            # If not verified, reuse the existing UUID to update the record
+            user_uuid = existing.data[0]["uuid"]
 
         otp = await asyncio.to_thread(send_otp, user.email)
 
@@ -526,13 +637,12 @@ class AuthService:
             )
 
         hashed_otp = hashlib.sha256(otp.encode()).hexdigest()
-        new_uuid = str(uuid.uuid4())
 
         await asyncio.to_thread(
             lambda: supabase.table("users")
             .upsert(
                 {
-                    "uuid": new_uuid,
+                    "uuid": user_uuid,
                     "username": user.username,
                     "email": user.email,
                     "password": hashed_password,
