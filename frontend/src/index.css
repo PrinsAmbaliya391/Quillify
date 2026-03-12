@@ -1,0 +1,129 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 33% 96%;
+    --foreground: 220 30% 12%;
+
+    --card: 40 25% 98%;
+    --card-foreground: 220 30% 12%;
+
+    --popover: 40 25% 98%;
+    --popover-foreground: 220 30% 12%;
+
+    --primary: 220 35% 18%;
+    --primary-foreground: 40 33% 96%;
+
+    --secondary: 35 30% 90%;
+    --secondary-foreground: 220 30% 12%;
+
+    --muted: 35 20% 92%;
+    --muted-foreground: 220 10% 46%;
+
+    --accent: 35 85% 55%;
+    --accent-foreground: 220 35% 10%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 35 20% 86%;
+    --input: 35 20% 86%;
+    --ring: 35 85% 55%;
+
+    --radius: 0.5rem;
+
+    --sidebar-background: 220 35% 14%;
+    --sidebar-foreground: 40 20% 90%;
+    --sidebar-primary: 35 85% 55%;
+    --sidebar-primary-foreground: 220 35% 10%;
+    --sidebar-accent: 220 30% 20%;
+    --sidebar-accent-foreground: 40 20% 90%;
+    --sidebar-border: 220 25% 22%;
+    --sidebar-ring: 35 85% 55%;
+
+    --success: 152 60% 40%;
+    --success-foreground: 0 0% 100%;
+
+    --font-display: 'Playfair Display', Georgia, serif;
+    --font-body: 'DM Sans', system-ui, sans-serif;
+  }
+
+  .dark {
+    --background: 220 30% 8%;
+    --foreground: 40 20% 92%;
+
+    --card: 220 28% 12%;
+    --card-foreground: 40 20% 92%;
+
+    --popover: 220 28% 12%;
+    --popover-foreground: 40 20% 92%;
+
+    --primary: 35 85% 55%;
+    --primary-foreground: 220 35% 10%;
+
+    --secondary: 220 25% 18%;
+    --secondary-foreground: 40 20% 92%;
+
+    --muted: 220 20% 16%;
+    --muted-foreground: 40 10% 55%;
+
+    --accent: 35 85% 55%;
+    --accent-foreground: 220 35% 10%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 20% 20%;
+    --input: 220 20% 20%;
+    --ring: 35 85% 55%;
+
+    --sidebar-background: 220 30% 6%;
+    --sidebar-foreground: 40 20% 90%;
+    --sidebar-primary: 35 85% 55%;
+    --sidebar-primary-foreground: 220 35% 10%;
+    --sidebar-accent: 220 25% 14%;
+    --sidebar-accent-foreground: 40 20% 90%;
+    --sidebar-border: 220 20% 14%;
+    --sidebar-ring: 35 85% 55%;
+
+    --success: 152 60% 40%;
+    --success-foreground: 0 0% 100%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-body antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-body {
+    font-family: var(--font-body);
+  }
+
+  .text-gradient {
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(135deg, hsl(var(--foreground)), hsl(var(--accent)));
+  }
+
+  .glass-card {
+    @apply bg-card/80 backdrop-blur-sm border border-border/50 shadow-sm;
+  }
+}

@@ -1,0 +1,45 @@
+# Version Control
+.git
+.gitignore
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Local Dependencies
+node_modules/
+venv/
+env/
+
+# Python Build and Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Frontend Build
+frontend/node_modules/
+frontend/dist/
+
+# IDEs
+.vscode/
+.idea/
+
+# Local Vector Store
+chroma_db/
+backend/chroma_db/
+
+# Docker/System
+docker-compose.yml
+Dockerfile*
+.dockerignore
+npm-debug.log*
+
+logs/
