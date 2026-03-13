@@ -5,10 +5,23 @@ This module defines the WebSocket endpoints for real-time AI chat
 and system support query sessions.
 """
 
-from fastapi import APIRouter, WebSocket, Query
+from fastapi import APIRouter, WebSocket, Query, Depends, HTTPException
 from chat.services import chat_service as ChatService
+from core.security import get_current_user
 
 router = APIRouter(prefix="/chat", tags=["Real-time Chat"])
+
+
+@router.get("/sessions")
+async def get_sessions(user_uuid: str = Depends(get_current_user)):
+    """ Retrieves all chat sessions for the authenticated user. """
+    return await ChatService.get_sessions(user_uuid)
+
+
+@router.get("/history/{session_id}")
+async def get_history(session_id: str, user_uuid: str = Depends(get_current_user)):
+    """ Retrieves message history for a specific chat session. """
+    return await ChatService.get_chat_history(session_id, user_uuid)
 
 
 @router.websocket("/ws")
@@ -20,7 +33,6 @@ async def websocket_chat(websocket: WebSocket, token: str = Query(None)):
         websocket (WebSocket): The active WebSocket connection.
         token (str, optional): JWT access token for authentication.
     """
-    await websocket.accept()
     await ChatService.handle_websocket(websocket)
 
 

@@ -30,6 +30,9 @@ export async function apiFetch<T = any>(
     defaultHeaders["Authorization"] = `Bearer ${token}`;
   }
 
+  // Bypass ngrok browser warning
+  defaultHeaders["ngrok-skip-browser-warning"] = "true";
+
   if (!isFormData && body) {
     defaultHeaders["Content-Type"] = "application/json";
   }
@@ -40,12 +43,30 @@ export async function apiFetch<T = any>(
     body: isFormData ? body : body ? JSON.stringify(body) : undefined,
   });
 
+  const contentType = res.headers.get("content-type");
+
   if (!res.ok) {
-    const error = await res.json().catch(() => ({ detail: "Unknown error" }));
-    throw new Error(error.detail || `Request failed with status ${res.status}`);
+    let errorDetail = "Unknown error";
+    if (contentType && contentType.includes("application/json")) {
+      const error = await res.json().catch(() => ({ detail: "Unknown error" }));
+      errorDetail = error.detail || `Request failed with status ${res.status}`;
+    } else {
+      errorDetail = `Server returned ${res.status} (${res.statusText}). Expected JSON but got ${contentType || 'plain text'}.`;
+    }
+
+    if (res.status === 401) {
+      window.dispatchEvent(new CustomEvent("auth:unauthorized"));
+    }
+    throw new Error(errorDetail);
   }
 
-  return res.json();
+  if (contentType && contentType.includes("application/json")) {
+    return res.json();
+  } else {
+    const text = await res.text();
+    console.error("Non-JSON response:", text.substring(0, 200));
+    throw new Error(`Expected JSON response but received ${contentType || 'HTML/Text'}. Check your VITE_API_URL if using ngrok.`);
+  }
 }
 
 /**
@@ -56,16 +77,14 @@ export async function apiFetch<T = any>(
  * @returns A new WebSocket instance.
  */
 export function createWebSocket(path: string): WebSocket {
-  const API_BASE =
-    import.meta.env.VITE_API_URL || "http://localhost:8000";
-
   const wsBase = API_BASE
     .replace("http://", "ws://")
     .replace("https://", "wss://");
 
   const token = localStorage.getItem("access_token");
 
-  const url = `${wsBase}${path}?token=${token}`;
+  const separator = path.includes("?") ? "&" : "?";
+  const url = `${wsBase}${path}${separator}token=${token}`;
 
   console.log("WS CONNECT:", url); // debug
 

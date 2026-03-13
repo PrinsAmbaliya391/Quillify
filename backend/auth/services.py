@@ -14,12 +14,13 @@ from fastapi import HTTPException
 from datetime import datetime, timedelta, timezone
 from html import escape
 from core.logger import logger
-from core.config import SMTP_EMAIL, SMTP_PASSWORD, SMTP_HOST, SMTP_PORT, SECRET_KEY
+from core.config import SMTP_EMAIL, SMTP_PASSWORD, SMTP_HOST, SMTP_PORT, SECRET_KEY, FRONTEND_URL
 from core.database import supabase
 import re
 import uuid
 import asyncio
 import hashlib
+import urllib.parse
 from jose import jwt
 from passlib.context import CryptContext
 
@@ -132,7 +133,7 @@ style="background:#ffffff;border-radius:10px;border:1px solid #e5e7eb;">
 <td style="background:#4CAF50;padding:24px;text-align:center;color:#ffffff;border-radius:10px 10px 0 0;">
 
 <h1 style="margin:0;font-size:22px;font-weight:bold;">
-RejoiceHub
+Quillify
 </h1>
 
 <p style="margin:6px 0 0 0;font-size:13px;">
@@ -202,7 +203,7 @@ If you didn’t request this email, you can safely ignore it.
 <tr>
 <td style="background:#4CAF50;border-radius:6px;">
 
-<a href="https://your-platform-url.com"
+<a href="{FRONTEND_URL}"
 style="
 display:inline-block;
 color:#ffffff;
@@ -212,7 +213,7 @@ font-size:14px;
 font-weight:bold;
 ">
 
-Visit RejoiceHub
+Visit Quillify
 
 </a>
 
@@ -236,12 +237,12 @@ border-radius:0 0 10px 10px;
 ">
 
 <p style="margin:0;">
-© 2026 RejoiceHub LLP
+© 2026 Quillify
 </p>
 
 <p style="margin:6px 0 0 0;">
 Need help?
-<a href="https://your-platform-url.com/support"
+<a href="{FRONTEND_URL}/support"
 style="color:#4CAF50;text-decoration:none;">
 Contact Support
 </a>
@@ -345,7 +346,7 @@ You can now login and start exploring our AI platform.
 <tr>
 <td align="center">
 
-<a href="https://your-platform-url.com/login"
+<a href="{FRONTEND_URL}/login"
 style="
 background:#ff7a00;
 color:#ffffff;
@@ -380,12 +381,12 @@ color:#999;
 ">
 
 <p style="margin:0;">
-© 2026 RejoiceHub LLP
+© 2026 Quillify
 </p>
 
 <p style="margin:5px 0 0 0;">
 Need help?
-<a href="https://your-platform-url.com/support"
+<a href="{FRONTEND_URL}/support"
 style="color:#ff7a00;text-decoration:none;">
 Contact Support
 </a>
@@ -429,6 +430,7 @@ def send_verification_success_login_email(received: str, username: str) -> bool:
         bool: True if successful.
     """
     safe_username = escape(username)
+    encoded_email = urllib.parse.quote(received)
     msg = EmailMessage()
     msg["Subject"] = "Login Successful! 🔐"
     msg["From"] = SMTP_EMAIL
@@ -489,19 +491,7 @@ If this wasn't you, please reset your password immediately.
 <tr>
 <td style="background:#d9534f;border-radius:6px;">
 
-<a href="https://your-platform-url.com/reset-password"
-style="
-display:inline-block;
-color:#ffffff;
-text-decoration:none;
-padding:12px 28px;
-font-size:14px;
-font-weight:bold;
-">
-
-Reset Password
-
-</a>
+<a href="{FRONTEND_URL}/reset-password?email={encoded_email}" style="display:inline-block;color:#ffffff;text-decoration:none;padding:12px 28px;font-size:14px;font-weight:bold;">Reset Password</a>
 
 </td>
 </tr>
@@ -523,12 +513,12 @@ border-radius:0 0 8px 8px;
 ">
 
 <p style="margin:0;">
-© 2026 RejoiceHub LLP
+© 2026 Quillify
 </p>
 
 <p style="margin:6px 0 0 0;">
 Need help?
-<a href="https://your-platform-url.com/support"
+<a href="{FRONTEND_URL}/support"
 style="color:#d9534f;text-decoration:none;">
 Contact Support
 </a>
@@ -604,7 +594,7 @@ class AuthService:
     """
 
     @staticmethod
-    async def signup(user):
+    async def signup(request, user):
         """
         Handles user registration by validating input and sending an OTP.
 
@@ -653,10 +643,11 @@ class AuthService:
             .execute()
         )
 
+        request.state.user_uuid = user_uuid
         return {"message": f"OTP sent to {user.email}"}
 
     @staticmethod
-    async def verify_otp(data):
+    async def verify_otp(request, data):
         """
         Verifies the OTP provided during signup and activates the user account.
 
@@ -686,12 +677,18 @@ class AuthService:
         )
 
         username = response.data[0]["username"]
+        user_uuid = str(response.data[0]["uuid"])
         await asyncio.to_thread(send_verification_success_email, data.email, username)
 
+        logger.bind(is_business=True).info(
+            f"Signup OTP verified successfully | user: {user_uuid}"
+        )
+
+        request.state.user_uuid = user_uuid
         return {"message": "Verification successful"}
 
     @staticmethod
-    async def login(user):
+    async def login(request, user):
         """
         Authenticates a user and sends a login OTP if credentials are valid.
 
@@ -732,10 +729,11 @@ class AuthService:
             .execute()
         )
 
+        request.state.user_uuid = str(db_user["uuid"])
         return {"message": f"Login OTP sent to {user.email}"}
 
     @staticmethod
-    async def verify_login_otp(data):
+    async def verify_login_otp(request, data):
         """
         Verifies the login OTP and returns JWT tokens.
 
@@ -773,6 +771,11 @@ class AuthService:
             send_verification_success_login_email, data.email, username
         )
 
+        logger.bind(is_business=True).info(
+            f"Login OTP verified successfully | user: {user_uuid}"
+        )
+
+        request.state.user_uuid = user_uuid
         return {
             "access_token": access_token,
             "refresh_token": refresh_token,
@@ -780,7 +783,7 @@ class AuthService:
         }
 
     @staticmethod
-    async def change_password(data):
+    async def change_password(request, data):
         """
         Updates the user's password after verifying the old one.
 
@@ -820,7 +823,83 @@ class AuthService:
         logger.bind(is_business=True).info(
             f"Password changed successfully for user: {data.email}"
         )
+        request.state.user_uuid = str(db_user["uuid"])
         return {"message": "Password changed successfully"}
+
+    @staticmethod
+    async def forgot_password(request, data):
+        """
+        Initiates the password reset process by sending an OTP.
+        """
+        response = await asyncio.to_thread(
+            lambda: supabase.table("users")
+            .select("*")
+            .eq("email", data.email)
+            .execute()
+        )
+
+        if not response.data:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        otp = await asyncio.to_thread(send_otp, data.email)
+
+        if not otp:
+            raise HTTPException(
+                status_code=500, detail="Failed to send verification email"
+            )
+
+        hashed_otp = hashlib.sha256(otp.encode()).hexdigest()
+
+        await asyncio.to_thread(
+            lambda: supabase.table("users")
+            .update({"otp": hashed_otp})
+            .eq("email", data.email)
+            .execute()
+        )
+
+        request.state.user_uuid = str(response.data[0]["uuid"])
+        return {"message": f"OTP sent to {data.email}"}
+
+    @staticmethod
+    async def reset_password(request, data):
+        """
+        Resets the user's password using an OTP.
+        """
+        validate_password_strength(data.new_password)
+
+        response = await asyncio.to_thread(
+            lambda: supabase.table("users")
+            .select("*")
+            .eq("email", data.email)
+            .execute()
+        )
+
+        if not response.data:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        db_user = response.data[0]
+        hashed_input_otp = hashlib.sha256(data.otp.encode()).hexdigest()
+
+        if db_user["otp"] != hashed_input_otp:
+            raise HTTPException(status_code=400, detail="Invalid OTP")
+
+        # Check OTP expiry (5 minutes)
+        otp_time = datetime.fromisoformat(
+            db_user["updated_at"].replace("Z", "+00:00")
+        )
+        if datetime.now(timezone.utc) > otp_time + timedelta(minutes=5):
+            raise HTTPException(status_code=400, detail="OTP expired")
+
+        hashed_new_password = hash_password(data.new_password)
+
+        await asyncio.to_thread(
+            lambda: supabase.table("users")
+            .update({"password": hashed_new_password, "otp": None})
+            .eq("email", data.email)
+            .execute()
+        )
+
+        return {"message": "Password reset successfully"}
 
 
 auth_service = AuthService()

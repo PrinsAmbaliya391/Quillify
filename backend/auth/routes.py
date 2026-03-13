@@ -5,15 +5,15 @@ This module defines the API endpoints for user registration, login,
 OTP verification, and password management.
 """
 
-from fastapi import APIRouter
-from auth.schemas import SignupRequest, LoginRequest, VerifyOTP, ChangePasswordRequest
+from fastapi import APIRouter, Request
+from auth.schemas import SignupRequest, LoginRequest, VerifyOTP, ChangePasswordRequest, ForgotPasswordRequest, ResetPasswordRequest
 from auth.services import auth_service as AuthService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
 @router.post("/signup")
-async def signup(user: SignupRequest):
+async def signup(request: Request, user: SignupRequest):
     """
     Registers a new user.
 
@@ -23,11 +23,11 @@ async def signup(user: SignupRequest):
     Returns:
         dict: A message indicating successful registration.
     """
-    return await AuthService.signup(user)
+    return await AuthService.signup(request, user)
 
 
 @router.post("/verify-otp")
-async def verify(data: VerifyOTP):
+async def verify(request: Request, data: VerifyOTP):
     """
     Verifies the email OTP provided by the user during signup.
 
@@ -37,11 +37,11 @@ async def verify(data: VerifyOTP):
     Returns:
         dict: A success message if verification passes.
     """
-    return await AuthService.verify_otp(data)
+    return await AuthService.verify_otp(request, data)
 
 
 @router.put("/change-password")
-async def change_password(data: ChangePasswordRequest):
+async def change_password(request: Request, data: ChangePasswordRequest):
     """
     Changes the password for an existing user.
 
@@ -51,20 +51,20 @@ async def change_password(data: ChangePasswordRequest):
     Returns:
         dict: A success message if the password was updated.
     """
-    return await AuthService.change_password(data)
+    return await AuthService.change_password(request, data)
 
 
 @router.post("/login")
-async def login(user: LoginRequest):
+async def login(request: Request, user: LoginRequest):
     """
     Initiates the login process for a user.
     This endpoint verifies credentials and, if valid, sends a login OTP to the user's email.
     """
-    return await AuthService.login(user)
+    return await AuthService.login(request, user)
 
 
 @router.post("/verify-login-otp")
-async def verify_login_otp(data: VerifyOTP):
+async def verify_login_otp(request: Request, data: VerifyOTP):
     """
     Verifies the 2FA login OTP and issues authentication tokens.
 
@@ -74,4 +74,20 @@ async def verify_login_otp(data: VerifyOTP):
     Returns:
         dict: Access and refresh tokens, along with user details.
     """
-    return await AuthService.verify_login_otp(data)
+    return await AuthService.verify_login_otp(request, data)
+
+
+@router.post("/forgot-password")
+async def forgot_password(request: Request, data: ForgotPasswordRequest):
+    """
+    Initiates the password reset process by sending an OTP.
+    """
+    return await AuthService.forgot_password(request, data)
+
+
+@router.post("/reset-password")
+async def reset_password(request: Request, data: ResetPasswordRequest):
+    """
+    Resets the password using the OTP received via email.
+    """
+    return await AuthService.reset_password(request, data)

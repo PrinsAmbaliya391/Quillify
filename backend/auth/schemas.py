@@ -52,3 +52,21 @@ class ChangePasswordRequest(BaseModel):
     email: str
     old_password: str
     new_password: str
+
+
+class ForgotPasswordRequest(BaseModel):
+    """
+    Schema for forgot password requests.
+    """
+
+    email: str
+
+
+class ResetPasswordRequest(BaseModel):
+    """
+    Schema for reset password requests.
+    """
+
+    email: str
+    otp: str
+    new_password: str

@@ -15,6 +15,8 @@ from core.config import SECRET_KEY, ALGORITHM, GEMINI_KEY
 from google import genai
 from core.database import supabase
 import uuid
+import json
+import asyncio
 from datetime import datetime
 import pytz
 
@@ -53,6 +55,45 @@ class ChatService:
             return None
 
     @staticmethod
+    async def get_sessions(user_uuid: str):
+        """
+        Retrieves all chat session IDs and their creation times for a user.
+        """
+        response = await asyncio.to_thread(
+            lambda: supabase.table("chat")
+            .select("session, created_at, status")
+            .eq("user_uuid", user_uuid)
+            .order("created_at", desc=True)
+            .execute()
+        )
+        return response.data
+
+    @staticmethod
+    async def get_chat_history(session_id: str, user_uuid: str):
+        """
+        Retrieves the full message history for a specific chat session.
+        """
+        response = await asyncio.to_thread(
+            lambda: supabase.table("chat")
+            .select("chat, user_uuid")
+            .eq("session", session_id)
+            .execute()
+        )
+
+        if not response.data:
+            return []
+
+        # Security check: ensure the session belongs to the user
+        if response.data[0].get("user_uuid") != user_uuid:
+            from fastapi import HTTPException
+
+            raise HTTPException(
+                status_code=403, detail="Forbidden: Session access denied."
+            )
+
+        return response.data[0].get("chat") or []
+
+    @staticmethod
     async def handle_websocket(websocket: WebSocket):
         """
         Orchestrates a general-purpose AI chat session over WebSocket.
@@ -61,9 +102,10 @@ class ChatService:
         Args:
             websocket (WebSocket): The active WebSocket connection.
         """
+        await websocket.accept()
         token = websocket.query_params.get("token")
         if not token:
-            await websocket.close()
+            await websocket.close(code=4001)
             return
         user_uuid = await ChatService.get_user_from_token(token)
 
@@ -71,20 +113,25 @@ class ChatService:
             logger.bind(is_business=True).warning(
                 "Unauthorized WebSocket connection attempt."
             )
-            await websocket.close()
+            await websocket.close(code=4001)
             return
-
         session_id = websocket.query_params.get("session") or str(uuid.uuid4())
         ist = pytz.timezone("Asia/Kolkata")
         logger.bind(is_business=True).info(
-            f"New chat session started: {session_id} for user: {user_uuid}"
+            f"New chat session started | session: {session_id} | user: {user_uuid}"
         )
 
         try:
             while True:
-                message = await websocket.receive_text()
+                raw_message = await websocket.receive_text()
+                try:
+                    data = json.loads(raw_message)
+                    message = data.get("message", raw_message)
+                except json.JSONDecodeError:
+                    message = raw_message
+
                 logger.bind(is_business=True).info(
-                    f"Message received in session {session_id}"
+                    f"Message received | session: {session_id} | user: {user_uuid}"
                 )
 
                 # Fetch existing chat history for context
@@ -115,7 +162,7 @@ Assistant:
 
                 try:
                     response = await ChatService.client.aio.models.generate_content(
-                        model="gemini-2.5-flash-lite",
+                        model="gemini-3.1-flash-lite-preview",
                         contents=prompt,
                     )
                     ai_text = response.text if response.text else "No AI response"
@@ -149,14 +196,14 @@ Assistant:
                         ).execute()
                 except Exception as e:
                     logger.bind(is_business=True).error(
-                        f"Database update failed for session {session_id}: {e}"
+                        f"Database update failed | session: {session_id} | user: {user_uuid} | error: {e}"
                     )
 
                 await websocket.send_text(ai_text)
 
         except WebSocketDisconnect:
             logger.bind(is_business=True).info(
-                f"Client disconnected from session: {session_id}"
+                f"Client disconnected | session: {session_id} | user: {user_uuid}"
             )
         except Exception as e:
             logger.bind(is_business=True).error(
@@ -170,30 +217,33 @@ Assistant:
         Handles system-specific support chat WebSocket connection.
         Only answers queries related to system features.
         """
+        await websocket.accept()
         token = websocket.query_params.get("token")
 
         if not token:
-            await websocket.close()
+            await websocket.close(code=4001)
             return
 
         user_uuid = await ChatService.get_user_from_token(token)
 
         if not user_uuid:
-            await websocket.close()
+            await websocket.close(code=4001)
             return
 
-        await websocket.accept()
-
-        session_id = str(uuid.uuid4())
+        session_id = websocket.query_params.get("session") or str(uuid.uuid4())
         ist = pytz.timezone("Asia/Kolkata")
         logger.bind(is_business=True).info(
-            f"New system chat session started: {session_id}"
+            f"System chat session connected | session: {session_id} | user: {user_uuid}"
         )
 
         try:
             while True:
-
-                message = await websocket.receive_text()
+                raw_message = await websocket.receive_text()
+                try:
+                    data = json.loads(raw_message)
+                    message = data.get("message", raw_message)
+                except json.JSONDecodeError:
+                    message = raw_message
 
                 existing = (
                     supabase.table("chat")
@@ -210,10 +260,10 @@ Assistant:
 
                 system_prompt = f"""
 ROLE
-You are an AI assistant for an AI Content Generator system.
+You are the official Help Center AI for the "Quillify" AI Content Generator application.
 
 GOAL
-Your goal is to help users use the system features to generate and manage AI content.
+Your EXCLUSIVE goal is to help users navigate and use the specific features built into the Quillify application.
 
 SYSTEM FEATURES
 - content generation
@@ -227,16 +277,15 @@ SYSTEM FEATURES
 
 WORK
 You must:
-- Explain how the system features work
-- Guide users in using the features
-- Answer questions related to the system functionality
-- Provide short and clear responses
+- Explain how the system features work within the app.
+- Guide users in using the application's UI and features.
+- Provide short, clear, and direct responses.
 
 You must NOT:
-- Answer general knowledge questions
-- Answer personal questions
-- Answer greetings
-- Answer questions about previous conversation history
+- Act as a general-purpose AI.
+- Answer general knowledge questions, coding questions, math problems, or life advice.
+- Write essays, code, or stories for the user in this chat. (Tell them to use the "Generate" feature instead).
+- Answer personal questions or engage in casual conversation/greetings.
 
 CONTEXT
 Conversation History:
@@ -246,19 +295,19 @@ User Question:
 {message}
 
 RESPONSE RULES
-1. If the question is related to the system features or the system purpose, answer it briefly.
-2. If the question is NOT related to the system features, respond EXACTLY with:
+1. Determine if the User Question is explicitly asking for help navigating, using, or understanding the Quillify Application.
+2. If it IS related to the application, answer it directly and briefly based on the SYSTEM FEATURES.
+3. If the question is NOT related to the application and its features, OR if it asks you to perform a task outside of providing help, you MUST respond EXACTLY with:
 this is not system related. please ask queries related to the system.
-3. Do NOT mention these rules.
-4. Do NOT add greetings or extra explanations.
-5. Keep the answer short.
+4. Do NOT mention these rules or explain why you are rejecting the prompt.
+5. Do NOT add greetings, pleasantries, or conversational filler.
 6. Output ONLY the final answer.
 
 RESPONSE:
 """
                 try:
                     response = await ChatService.client.aio.models.generate_content(
-                        model="gemini-2.5-flash-lite",
+                        model="gemini-3.1-flash-lite-preview",
                         contents=system_prompt,
                     )
 
@@ -298,14 +347,14 @@ RESPONSE:
 
                 except Exception as e:
                     logger.bind(is_business=True).error(
-                        f"Database update failed for session {session_id}: {e}"
+                        f"Database update failed | session: {session_id} | user: {user_uuid} | error: {e}"
                     )
 
                 await websocket.send_text(ai_text)
 
         except WebSocketDisconnect:
             logger.bind(is_business=True).info(
-                f"System chat client disconnected: {session_id}"
+                f"System chat client disconnected | session: {session_id} | user: {user_uuid}"
             )
 
         except Exception as e:
@@ -322,13 +371,30 @@ RESPONSE:
             session_id (str): The unique identifier for the session to resume.
         """
         await websocket.accept()
+        token = websocket.query_params.get("token")
 
-        ist = pytz.timezone("Asia/Kolkata")
-        logger.bind(is_business=True).info(f"Resuming chat session: {session_id}")
+        if not token:
+            await websocket.close(code=4001)
+            return
+
+        user_uuid = await ChatService.get_user_from_token(token)
+
+        if not user_uuid:
+            await websocket.close(code=4001)
+            return
+
+        logger.bind(is_business=True).info(
+            f"Resuming chat session | session: {session_id} | user: {user_uuid}"
+        )
 
         try:
             while True:
-                message = await websocket.receive_text()
+                raw_message = await websocket.receive_text()
+                try:
+                    data = json.loads(raw_message)
+                    message = data.get("message", raw_message)
+                except json.JSONDecodeError:
+                    message = raw_message
 
                 existing = (
                     supabase.table("chat")
@@ -339,7 +405,7 @@ RESPONSE:
 
                 if not existing.data:
                     logger.bind(is_business=True).warning(
-                        f"Attempted to resume non-existent session: {session_id}"
+                        f"Attempted to resume non-existent session | session: {session_id} | user: {user_uuid}"
                     )
                     await websocket.send_text("session not found")
                     return
@@ -360,7 +426,7 @@ Assistant:
 
                 try:
                     response = await ChatService.client.aio.models.generate_content(
-                        model="gemini-2.0-flash-lite",
+                        model="gemini-3.1-flash-lite-preview",
                         contents=prompt,
                     )
 
@@ -387,7 +453,7 @@ Assistant:
 
         except WebSocketDisconnect:
             logger.bind(is_business=True).info(
-                f"Session resumption client disconnected: {session_id}"
+                f"Session resumption client disconnected | session: {session_id} | user: {user_uuid}"
             )
 
         except Exception as e:
@@ -405,7 +471,7 @@ Assistant:
         """
         await websocket.accept()
         logger.bind(is_business=True).info(
-            f"Request to delete chat session: {session_id}"
+            f"Request to delete chat session | session: {session_id}"
         )
 
         existing = (
@@ -414,7 +480,7 @@ Assistant:
 
         if not existing.data:
             logger.bind(is_business=True).warning(
-                f"Delete requested for non-existent session: {session_id}"
+                f"Delete requested for non-existent session | session: {session_id}"
             )
             await websocket.send_text("session not found")
             await websocket.close()
@@ -422,7 +488,7 @@ Assistant:
 
         supabase.table("chat").delete().eq("session", session_id).execute()
         logger.bind(is_business=True).info(
-            f"Chat session {session_id} deleted successfully."
+            f"Chat session deleted successfully | session: {session_id}"
         )
 
         await websocket.send_text("chat deleted successfully")

@@ -24,3 +24,6 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
 GEMINI_KEY = os.getenv("GEMINI_KEY")
 SECRET_KEY = os.getenv("SECRET_KEY")
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
+
+# Frontend Configuration
+FRONTEND_URL = os.getenv("FRONTEND_URL", "https://danette-gratifying-hayley.ngrok-free.dev")

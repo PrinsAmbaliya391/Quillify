@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect, useMemo } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch } from "@/lib/api";
@@ -12,7 +12,9 @@ import {
   FileText,
   Trash2,
   LogOut,
-  MessageSquare,
+  MessageCircle,
+  X,
+  AlertTriangle,
 } from "lucide-react";
 import GenerateContent from "@/components/GenerateContent";
 import ContentViewer from "@/components/ContentViewer";
@@ -31,6 +33,8 @@ interface HistoryItem {
   status: string[];
 }
 
+type DashboardView = "history" | "generate" | "view";
+
 /**
  * Dashboard Page.
  * 
@@ -38,21 +42,39 @@ interface HistoryItem {
  * and access to the AI chat sidebar.
  */
 const Dashboard = () => {
-  const { user, logout, isAuthenticated } = useAuth();
+  const { user, logout, isAuthenticated, isLoading, isSessionExpired } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const view = (searchParams.get("view") as DashboardView) || "history";
+  const selectedUuid = searchParams.get("id");
+
   const [history, setHistory] = useState<HistoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<"history" | "generate" | "view">("history");
-  const [selectedItem, setSelectedItem] = useState<HistoryItem | null>(null);
+  const [loadingHistory, setLoadingHistory] = useState(true);
   const [chatOpen, setChatOpen] = useState(false);
 
+  const selectedItem = useMemo(() =>
+    history.find(item => item.generations_uuid === selectedUuid) || null
+    , [history, selectedUuid]);
+
+  const setView = (newView: DashboardView, id?: string) => {
+    const params: Record<string, string> = { view: newView };
+    if (id) params.id = id;
+    setSearchParams(params);
+  };
+
   useEffect(() => {
+    if (isLoading) return;
+
+    // If session is expired, we stay on page to show the overlay
+    if (isSessionExpired) return;
+
     if (!isAuthenticated) {
-      navigate("/login");
+      navigate("/");
       return;
     }
     fetchHistory();
-  }, [isAuthenticated]);
+  }, [isAuthenticated, isLoading, navigate, isSessionExpired]);
 
   /**
    * Fetches the content generation history for the current user.
@@ -64,8 +86,7 @@ const Dashboard = () => {
     } catch (err: any) {
       toast.error(err.message);
     } finally {
-      setHistory((prev) => prev); // Ensure state triggers if needed
-      setLoading(false);
+      setLoadingHistory(false);
     }
   };
 
@@ -79,8 +100,7 @@ const Dashboard = () => {
       await apiFetch(`/content/delete/${uuid}`, { method: "DELETE" });
       toast.success("Content deleted");
       setHistory((h) => h.filter((item) => item.generations_uuid !== uuid));
-      if (selectedItem?.generations_uuid === uuid) {
-        setSelectedItem(null);
+      if (selectedUuid === uuid) {
         setView("history");
       }
     } catch (err: any) {
@@ -95,7 +115,6 @@ const Dashboard = () => {
 
   const handleLogout = () => {
     logout();
-    navigate("/login");
   };
 
   return (
@@ -108,14 +127,6 @@ const Dashboard = () => {
             <span className="font-display text-xl font-bold text-foreground">Quillify</span>
           </div>
           <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setChatOpen(!chatOpen)}
-              className="relative"
-            >
-              <MessageSquare className="h-5 w-5" />
-            </Button>
             <span className="text-sm text-muted-foreground hidden sm:inline">{user?.email}</span>
             <Button variant="ghost" size="icon" onClick={handleLogout}>
               <LogOut className="h-5 w-5" />
@@ -124,9 +135,9 @@ const Dashboard = () => {
         </div>
       </header>
 
-      <div className="flex-1 flex">
+      <div className="flex-1 flex overflow-hidden">
         {/* Main Content */}
-        <main className="flex-1 container max-w-6xl mx-auto px-4 py-8">
+        <main className="flex-1 container max-w-6xl mx-auto px-4 py-8 overflow-y-auto">
           <AnimatePresence mode="wait">
             {view === "history" && (
               <motion.div
@@ -148,7 +159,7 @@ const Dashboard = () => {
                   </Button>
                 </div>
 
-                {loading ? (
+                {loadingHistory ? (
                   <div className="grid gap-4 md:grid-cols-2">
                     {[1, 2, 3, 4].map((i) => (
                       <div key={i} className="glass-card rounded-lg p-6 animate-pulse h-40" />
@@ -169,10 +180,7 @@ const Dashboard = () => {
                       <motion.div
                         key={item.generations_uuid}
                         className="glass-card rounded-lg p-6 cursor-pointer hover:shadow-md transition-shadow group"
-                        onClick={() => {
-                          setSelectedItem(item);
-                          setView("view");
-                        }}
+                        onClick={() => setView("view", item.generations_uuid)}
                         whileHover={{ y: -2 }}
                       >
                         <div className="flex items-start justify-between mb-3">
@@ -252,12 +260,71 @@ const Dashboard = () => {
           </AnimatePresence>
         </main>
 
-        {/* Chat Sidebar */}
+        {/* Session Expired Overlay */}
+        <AnimatePresence>
+          {isSessionExpired && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-sm p-6"
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                className="max-w-md w-full bg-card border border-border rounded-2xl p-8 shadow-2xl text-center"
+              >
+                <div className="h-16 w-16 bg-destructive/10 rounded-full flex items-center justify-center mx-auto mb-6">
+                  <AlertTriangle className="h-8 w-8 text-destructive" />
+                </div>
+                <h2 className="font-display font-bold text-2xl text-foreground mb-2">Session Expired</h2>
+                <p className="text-muted-foreground mb-8">
+                  Your security token has expired. To keep your data safe, please log in again to continue.
+                </p>
+                <Button
+                  className="w-full h-12 text-base font-semibold"
+                  onClick={() => {
+                    navigate("/login", { replace: true, state: { tokenExpired: true } });
+                    setTimeout(() => logout(), 0);
+                  }}
+                >
+                  Return to Login
+                </Button>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Chat Sidebar Overlay */}
         <AnimatePresence>
           {chatOpen && (
             <ChatSidebar onClose={() => setChatOpen(false)} />
           )}
         </AnimatePresence>
+
+        {/* Floating Chat Button */}
+        <Button
+          onClick={() => setChatOpen(!chatOpen)}
+          className="fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.2)] z-50 p-0 overflow-hidden group border-2 border-background bg-gradient-to-tr from-primary to-primary/80 hover:scale-105 transition-all duration-300"
+          size="icon"
+        >
+          <motion.div
+            initial={false}
+            animate={{ rotate: chatOpen ? 90 : 0 }}
+            className="flex items-center justify-center w-full h-full"
+          >
+            {chatOpen ? (
+              <X className="h-10 w-10" />
+            ) : (
+              <MessageCircle className="h-10 w-10" />
+            )}
+          </motion.div>
+
+          <motion.div
+            className="absolute inset-0 bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity"
+            initial={false}
+          />
+        </Button>
       </div>
     </div>
   );

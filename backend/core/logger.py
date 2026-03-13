@@ -34,9 +34,22 @@ def business_logic_filter(record):
     return record["extra"].get("is_business") is True
 
 
-# Silence uvicorn logs (Suppress standard INFO: 172.18... logs)
-logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
-logging.getLogger("uvicorn").setLevel(logging.WARNING)
+# Silence all uvicorn/starlette internal loggers so only our custom format appears
+for _noisy in (
+    "uvicorn",
+    "uvicorn.access",
+    "uvicorn.error",
+    "uvicorn.protocols",
+    "uvicorn.protocols.http",
+    "uvicorn.protocols.websockets",
+    "uvicorn.protocols.websockets.wsproto_impl",
+    "uvicorn.protocols.websockets.websockets_impl",
+    "uvicorn.lifespan",
+    "uvicorn.lifespan.on",
+    "starlette",
+    "fastapi",
+):
+    logging.getLogger(_noisy).setLevel(logging.CRITICAL)
 
 logger.add(
     sys.stdout,
@@ -88,6 +101,9 @@ class BusinessLogicLoggerMiddleware(BaseHTTPMiddleware):
             process_time = round((time.perf_counter() - start_time) * 1000, 2)
             status_code = response.status_code
 
+            if user_identity == "Anonymous" and hasattr(request.state, "user_uuid"):
+                user_identity = request.state.user_uuid
+
             log_output = (
                 f"<cyan>User :</cyan> {user_identity} | "
                 f"<magenta>Method :</magenta> {method} - {path} | "
@@ -105,6 +121,9 @@ class BusinessLogicLoggerMiddleware(BaseHTTPMiddleware):
 
         except Exception as e:
             process_time = round((time.perf_counter() - start_time) * 1000, 2)
+            if user_identity == "Anonymous" and hasattr(request.state, "user_uuid"):
+                user_identity = request.state.user_uuid
+            
             logger.bind(is_business=True).opt(colors=True).error(
                 f"<cyan>User :</cyan> {user_identity} | <magenta>Method :</magenta> {method} - {path} | <cyan>Status :</cyan> <red>500</red> | <cyan>Message :</cyan> {str(e)} | <cyan>Time :</cyan> <yellow>{process_time}ms</yellow>"
             )
