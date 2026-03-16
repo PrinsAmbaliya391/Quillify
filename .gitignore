@@ -42,3 +42,5 @@ backend/chroma_db/
 
 
 logs/
+
+dist
